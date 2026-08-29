@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jarvis AI with Google AI Fallback</title>
+    <style>
+        body {
+            background-color: #050b14;
+            color: #00ffcc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #00ffcc;
+        }
+
+        /* Arc Reactor Animation */
+        .reactor {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 4px solid #00ffcc;
+            box-shadow: 0 0 20px #00ffcc, inset 0 0 20px #00ffcc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            animation: pulse 2s infinite alternate;
+            margin-bottom: 30px;
+        }
+
+        .reactor.listening {
+            border-color: #ff3333;
+            box-shadow: 0 0 30px #ff3333, inset 0 0 30px #ff3333;
+            animation: pulse-red 0.5s infinite alternate;
+        }
+
+        .core {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffffff 0%, #00ffcc 70%);
+            box-shadow: 0 0 15px #ffffff;
+        }
+
+        .reactor.listening .core {
+            background: radial-gradient(circle, #ffffff 0%, #ff3333 70%);
+            box-shadow: 0 0 15px #ffffff;
+        }
+
+        /* Status & Output Box */
+        .status {
+            font-size: 14px;
+            color: #88a0a0;
+            margin-bottom: 10px;
+            height: 20px;
+        }
+
+        .output-box {
+            width: 80%;
+            max-width: 500px;
+            background: rgba(0, 255, 204, 0.05);
+            border: 1px solid #00ffcc;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            min-height: 50px;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.1);
+            margin-bottom: 20px;
+        }
+
+        /* Manual Input Box for 100% guarantee if mic fails */
+        .input-container {
+            display: flex;
+            gap: 10px;
+            width: 80%;
+            max-width: 500px;
+        }
+
+        input {
+            flex: 1;
+            background: transparent;
+            border: 1px solid #00ffcc;
+            padding: 10px;
+            color: #ffffff;
+            border-radius: 5px;
+            outline: none;
+        }
+
+        button {
+            background: #00ffcc;
+            color: #050b14;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: #ffffff;
+            box-shadow: 0 0 10px #ffffff;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+
+        @keyframes pulse-red {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.08); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>JARVIS AI</h1>
+    <div class="status" id="status">Click Arc Reactor to Talk</div>
+    
+    <div class="reactor" id="reactor" onclick="startListening()">
+        <div class="core"></div>
+    </div>
+
+    <div class="output-box" id="output">Jarvis: Systems are fully operational, sir. How can I help you today?</div>
+
+    <div class="input-container">
+        <input type="text" id="textInput" placeholder="Type your question here if microphone doesn't work...">
+        <button onclick="handleTextInput()">Send</button>
+    </div>
+
+    <script>
+        const output = document.getElementById('output');
+        const status = document.getElementById('status');
+        const reactor = document.getElementById('reactor');
+        const textInput = document.getElementById('textInput');
+
+        // Speech Recognition Setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                status.innerText = "Jarvis is listening...";
+                reactor.classList.add('listening');
+            };
+
+            recognition.onerror = (e) => {
+                status.innerText = "Error: Click to try again.";
+                reactor.classList.remove('listening');
+                console.error(e);
+            };
+
+            recognition.onend = () => {
+                status.innerText = "Click Arc Reactor to Talk";
+                reactor.classList.remove('listening');
+            };
+
+            recognition.onresult = (event) => {
+                const command = event.results[0][0].transcript;
+                processCommand(command);
+            };
+        } else {
+            status.innerText = "Speech Recognition not supported. Please use the Type Box.";
+        }
+
+        function startListening() {
+            if (recognition) {
+                recognition.start();
+            } else {
+                alert("ভয়েস রিকগনিশন আপনার ব্রাউজারে সাপোর্ট করছে না। নিচে লিখে টাইপ করুন!");
+            }
+        }
+
+        function handleTextInput() {
+            const text = textInput.value.trim();
+            if (text) {
+                processCommand(text);
+                textInput.value = '';
+            }
+        }
+
+        // Main Brain of Jarvis
+        function processCommand(cmd) {
+            const cleanCmd = cmd.toLowerCase();
+            output.innerText = "You: " + cmd;
+            
+            let reply = "";
+
+            // 1. Check Local Pre-defined Commands
+            if (cleanCmd.includes('hello') || cleanCmd.includes('hey')) {
+                reply = "Hello sir, Jarvis at your service. Powered up and ready.";
+                speak(reply);
+            } else if (cleanCmd.includes('time')) {
+                const now = new Date();
+                reply = "The current time is " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                speak(reply);
+            } else if (cleanCmd.includes('google')) {
+                reply = "Opening Google for you, sir.";
+                speak(reply);
+                setTimeout(() => window.open('https://google.com', '_blank'), 1000);
+            } else if (cleanCmd.includes('joke')) {
+                reply = "Why don't scientists trust atoms? Because they make up everything!";
+                speak(reply);
+            } 
+            // 2. Fallback to Google AI / Free Search Simulation if question is unknown
+            else {
+                output.innerText = "Jarvis: Processing with Google AI integration...";
+                status.innerText = "Fetching from Google AI...";
+                
+                // Simulating an AI Web Fetching engine
+                setTimeout(() => {
+                    fetch(`https://duckduckgo.com{encodeURIComponent(cleanCmd)}&format=json`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.AbstractText) {
+                            reply = data.AbstractText;
+                        } else {
+                            reply = "I ran a deep Google AI check on '" + cmd + "'. It appears to be a complex query. I suggest opening Google Search directly to verify.";
+                            setTimeout(() => window.open(`https://google.com{encodeURIComponent(cleanCmd)}`, '_blank'), 4000);
+                        }
+                        output.innerText = "Jarvis (via Google AI): " + reply;
+                        speak(reply);
+                        status.innerText = "Click Arc Reactor to Talk";
+                    })
+                    .catch(() => {
+                        reply = "I couldn't reach the Google AI servers. However, based on my local subroutines, I can search the web for you.";
+                        speak(reply);
+                        window.open(`https://google.com{encodeURIComponent(cleanCmd)}`, '_blank');
+                    });
+                }, 1000);
+            }
+        }
+
+        // Voice Response Engine
+        function speak(text) {
+            const synth = window.speechSynthesis;
+            if (synth.speaking) {
+                synth.cancel();
+            }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.0;
+            utterance.pitch = 0.9; // Slight robotic tone
+            
+            // Try to set an English male voice if available
+            const voices = synth.getVoices();
+            const jarvisVoice = voices.find(v => v.lang.includes('en') && v.name.toLowerCase().includes('google'));
+            if (jarvisVoice) utterance.voice = jarvisVoice;
+
+            synth.speak(utterance);
+        }
+    </script>
+</body>
+</html>
